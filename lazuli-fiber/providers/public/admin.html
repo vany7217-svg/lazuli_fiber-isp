@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LAZULI FIBER — Admin</title>
+<style>
+:root{--lapis:#1E4FA3;--deep:#0B2B5B;--gold:#F2B01E;--sand:#F7F5F0;--ink:#141821;
+      --ok:#1a9c5b;--bad:#c0392b;--warn:#b7791f}
+*{box-sizing:border-box;margin:0}
+body{font-family:Inter,system-ui,sans-serif;background:var(--sand);color:var(--ink)}
+header{background:var(--deep);color:#fff;padding:14px 4vw;display:flex;
+       justify-content:space-between;align-items:center}
+.logo{font-weight:800}.logo b{color:var(--gold)}
+main{padding:24px 4vw;max-width:1200px;margin:auto}
+
+#gate{display:flex;min-height:70vh;align-items:center;justify-content:center}
+#gate .box{background:#fff;padding:36px;border-radius:16px;box-shadow:0 10px 40px rgba(11,43,91,.12);
+           width:min(380px,92%)}
+input,select{width:100%;padding:12px;border:1.5px solid #d8d4c8;border-radius:8px;font-size:.95rem;
+       transition:border .2s,box-shadow .2s;outline:0}
+input:focus{border-color:var(--lapis);box-shadow:0 0 0 3px rgba(30,79,163,.15)}
+.btn{background:var(--gold);color:var(--deep);border:0;border-radius:8px;padding:12px 22px;
+     font-weight:700;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px)}.btn:active{transform:scale(.97)}
+
+.kpis{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));margin:20px 0}
+.kpi{background:#fff;border-radius:14px;padding:20px;box-shadow:0 6px 24px rgba(11,43,91,.08);
+     opacity:0;transform:translateY(16px);animation:up .5s cubic-bezier(.22,1,.36,1) forwards}
+.kpi:nth-child(2){animation-delay:.1s}.kpi:nth-child(3){animation-delay:.2s}
+.kpi:nth-child(4){animation-delay:.3s}
+@keyframes up{to{opacity:1;transform:none}}
+.kpi h4{font-size:.75rem;text-transform:uppercase;letter-spacing:1.5px;color:#778}
+.kpi .v{font-size:1.8rem;font-weight:800;color:var(--deep)}
+
+.tabs{display:flex;gap:8px;margin:26px 0 14px}
+.tabs button{border:0;background:#fff;padding:10px 20px;border-radius:999px;cursor:pointer;
+  font-weight:600;transition:background .2s,color .2s}
+.tabs button.on{background:var(--deep);color:#fff}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:14px;overflow:hidden;
+      box-shadow:0 6px 24px rgba(11,43,91,.08)}
+th,td{padding:12px 14px;text-align:left;font-size:.88rem;border-bottom:1px solid #f0ede4}
+th{background:var(--deep);color:#fff;font-size:.75rem;text-transform:uppercase;letter-spacing:1px}
+tr{transition:background .15s}tbody tr:hover{background:#faf8f2}
+.pill{padding:4px 12px;border-radius:999px;font-size:.75rem;font-weight:700;color:#fff}
+.p-ACTIVE{background:var(--ok)}.p-PENDING_PAYMENT{background:var(--warn)}
+.p-FAILED,.p-EXPIRED,.p-CANCELLED{background:var(--bad)}
+.bar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.bar input,.bar select{width:auto;min-width:160px}
+pre{margin:0;font-size:.78rem;white-space:pre-wrap;max-width:480px}
+@media (prefers-reduced-motion:reduce){.kpi{animation:none;opacity:1;transform:none}}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">LAZUL<b>I</b> FIBER · Admin</div>
+  <button class="btn" id="logout" style="display:none">Log out</button>
+</header>
+
+<div id="gate"><div class="box">
+  <h2 style="color:var(--deep);margin-bottom:16px">Admin Access</h2>
+  <input id="tok" type="password" placeholder="Admin token">
+  <button class="btn" style="width:100%;margin-top:14px" id="enter">Enter</button>
+  <p id="gateErr" style="color:var(--bad);margin-top:10px;font-size:.85rem"></p>
+</div></div>
+
+<main id="app" style="display:none">
+  <div class="kpis" id="kpis"></div>
+  <div class="tabs">
+    <button class="on" data-tab="subs">Subscriptions</button>
+    <button data-tab="wait">Coverage Waitlist</button>
+    <button data-tab="audit">Audit Log</button>
+  </div>
+
+  <div id="tab-subs">
+    <div class="bar">
+      <select id="fStatus">
+        <option value="">All statuses</option>
+        <option>PENDING_PAYMENT</option><option>ACTIVE</option>
+        <option>FAILED</option><option>EXPIRED</option>
+      </select>
+      <input id="fPhone" placeholder="Search phone…">
+      <button class="btn" onclick="loadSubs()">Filter</button>
+    </div>
+    <table><thead><tr>
+      <th>Ref</th><th>Phone</th><th>Plan</th><th>Cycle</th><th>Amount</th>
+      <th>Rail</th><th>Status</th><th>Created</th>
+    </tr></thead><tbody id="tSubs"></tbody></table>
+  </div>
+
+  <div id="tab-wait" style="display:none">
+    <table><thead><tr><th>Area</th><th>Demand (checks)</th><th>Latest request</th></tr></thead>
+    <tbody id="tWait"></tbody></table>
+  </div>
+
+  <div id="tab-audit" style="display:none">
+    <div class="bar">
+      <select id="fType">
+        <option value="">All events</option>
+        <option>SUBSCRIPTION_REQUESTED</option><option>PAYMENT_PUSH_SENT</option>
+        <option>PAYMENT_PUSH_FAILED</option><option>PAYMENT_FINALIZED</option>
+        <option>SERVICE_PROVISIONED</option><option>COVERAGE_CHECK</option>
+        <option>MOMO_CALLBACK</option><option>AIRTEL_CALLBACK</option>
+      </select>
+      <button class="btn" onclick="loadAudit()">Filter</button>
+    </div>
+    <table><thead><tr><th>#</th><th>Time</th><th>Type</th><th>Payload</th></tr></thead>
+    <tbody id="tAudit"></tbody></table>
+  </div>
+</main>
+
+<script>
+let TOKEN = sessionStorage.getItem("lzl_admin") || "";
+const H = () => ({ Authorization: "Bearer " + TOKEN });
+const api = async (p) => {
+  const r = await fetch(p, { headers: H() });
+  if (r.status === 401) { sessionStorage.removeItem("lzl_admin"); location.reload(); }
+  return r.json();
+};
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+document.getElementById("enter").onclick = async () => {
+  TOKEN = document.getElementById("tok").value.trim();
+  const r = await fetch("/api/admin/summary", { headers: H() });
+  if (!r.ok) { document.getElementById("gateErr").textContent = "Invalid token."; return; }
+  sessionStorage.setItem("lzl_admin", TOKEN); boot(await r.json());
+};
+document.getElementById("logout").onclick = () => {
+  sessionStorage.removeItem("lzl_admin"); location.reload(); };
+
+async function boot(summary) {
+  document.getElementById("gate").style.display = "none";
+  document.getElementById("app").style.display = "block";
+  document.getElementById("logout").style.display = "inline-block";
+  summary = summary || await api("/api/admin/summary");
+  const get = s => summary.byStatus.find(x => x.status === s)?.c ?? 0;
+  document.getElementById("kpis").innerHTML = `
+    <div class="kpi"><h4>Active Subscriptions</h4><div class="v">${get("ACTIVE")}</div></div>
+    <div class="kpi"><h4>Pending Payments</h4><div class="v">${get("PENDING_PAYMENT")}</div></div>
+    <div class="kpi"><h4>Collected Revenue</h4><div class="v">UGX ${summary.revenue.toLocaleString()}</div></div>
+    <div class="kpi"><h4>Waitlist Demand</h4><div class="v">${summary.waitlist}</div></div>`;
+  loadSubs(); loadWait(); loadAudit();
+}
+
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.remove("on"));
+  b.classList.add("on");
+  ["subs","wait","audit"].forEach(t =>
+    document.getElementById("tab-"+t).style.display = b.dataset.tab===t ? "block" : "none");
+});
+
+async function loadSubs() {
+  const s = document.getElementById("fStatus").value,
+        p = document.getElementById("fPhone").value;
+  const rows = await api(`/api/admin/subscriptions?status=${s}&phone=${encodeURIComponent(p)}`);
+  document.getElementById("tSubs").innerHTML = rows.map(r => `<tr>
+    <td>${esc(r.ref)}</td><td>${esc(r.phone)}</td><td>${esc(r.plan)}</td>
+    <td>${esc(r.cycle)}</td><td>UGX ${(+r.amount).toLocaleString()}</td>
+    <td>${r.provider === "MTN_MOMO" ? "MTN MoMo" : "Airtel Money"}</td>
+    <td><span class="pill p-${esc(r.status)}">${esc(r.status)}</span></td>
+    <td>${new Date(r.created_at).toLocaleString()}</td></tr>`).join("")
+    || `<tr><td colspan="8">No records.</td></tr>`;
+}
+async function loadWait() {
+  const rows = await api("/api/admin/waitlist");
+  document.getElementById("tWait").innerHTML = rows.map(r => `<tr>
+    <td>${esc(r.area)}</td><td>${r.demand}</td>
+    <td>${new Date(r.latest).toLocaleString()}</td></tr>`).join("")
+    || `<tr><td colspan="3">Waitlist is empty.</td></tr>`;
+}
+async function loadAudit() {
+  const t = document.getElementById("fType").value;
+  const rows = await api(`/api/admin/events?type=${t}`);
+  document.getElementById("tAudit").innerHTML = rows.map(r => `<tr>
+    <td>${r.id}</td><td>${new Date(r.at).toLocaleString()}</td>
+    <td>${esc(r.type)}</td><td><pre>${esc(JSON.stringify(r.payload))}</pre></td></tr>`).join("");
+}
+
+if (TOKEN) boot();
+</script>
+</body>
+</html>
